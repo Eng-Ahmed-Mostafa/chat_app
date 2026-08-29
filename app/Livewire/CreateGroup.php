@@ -2,30 +2,41 @@
 
 namespace App\Livewire;
 
-use App\Models\User;
-use App\Models\Group;
+use App\Interface\Group\GroupInterFace;
+use App\Interface\User\UserInterFace;
 use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
 
 class CreateGroup extends Component
 {
-    public $groupName;
-    public $selectedUsers = [];
+    public string $groupName;
+    public array $selectedUsers = [];
+    protected UserInterFace $userRepository;
+    protected GroupInterFace $groupRepository;
+
+    public function boot(UserInterFace $userRepository, GroupInterFace $groupRepository)
+    {
+        $this->userRepository = $userRepository;
+        $this->groupRepository = $groupRepository;
+    }
+
+    public function rules()
+    {
+        return [
+            'groupName' => 'required|string|max:255',
+            'selectedUsers' => 'required|array|min:1',
+        ];
+    }
 
     public function save()
     {
-        $this->validate([
-            'groupName' => 'required|string|max:255',
-            'selectedUsers' => 'required|array|min:1',
-        ]);
+        $this->validate();
 
-        // دمج المستخدم الحالي مع الأعضاء المحددين
-        // $userIds = collect($this->selectedUsers)->merge([Auth::id()])->unique()->toArray();
-        $userIds = collect($this->selectedUsers)->merge([Auth::id()])->unique()->toArray();
+        $userIds = [...$this->selectedUsers, Auth::id()];
 
 
-        $group = Group::create(['name' => $this->groupName]);
-        $group->users()->attach($userIds);
+        $group = $this->groupRepository->createGroup($this->groupName);
+        $this->groupRepository->addUsersToGroup($group->id, $userIds);
 
         session()->flash('success', 'تم إنشاء المجموعة بنجاح!');
         $this->reset(['groupName', 'selectedUsers']);
@@ -35,7 +46,7 @@ class CreateGroup extends Component
 
     public function render()
     {
-        $users = User::where('id','<>',Auth::id())->orderBy('name')->get();
+        $users = $this->userRepository->getAnotherUsers();
         return view('livewire.create-group',compact('users'))->layout('layouts.app');
     }
 }

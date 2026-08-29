@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Interface\Message;
+
+use App\Events\GroupMessageSent;
+use App\Events\SentMessage;
+use App\Models\GroupMessage;
+use App\Models\Message;
+use Illuminate\Support\Facades\Auth;
+
+class MessageRepository implements MessageInterFace
+{
+    public function getMessages(int $receiverId)
+    {
+        $userId = Auth::id();
+        return Message::where(function($query) use ($receiverId, $userId) {
+            $query->where('receiver_id', $userId)->where('sender_id', $receiverId);
+        })->orWhere(function($query) use ($receiverId, $userId) {
+            $query->where('receiver_id', $receiverId)->where('sender_id', $userId);
+        })->oldest()->get();
+    }
+
+    public function createMessage(int $receiverId, string $message)
+    {
+        return Message::create([
+            'sender_id' => Auth::id(),
+            'receiver_id' => $receiverId,
+            'message' => $message,
+        ]);
+    }
+
+    public function sentMessage(Message $message)
+    {
+        broadcast(new SentMessage($message))->toOthers();
+    }
+
+    // Group message methods
+    public function getGroupMessages(int $groupId)
+    {
+        return GroupMessage::where('group_id', $groupId)->with('sender')->oldest()->get();
+    }
+
+    public function createGroupMessage(int $groupId, string $message)
+    {
+        return GroupMessage::create([
+            'group_id' => $groupId,
+            'sender_id' => Auth::id(),
+            'message' => $message,
+        ]);
+    }
+
+    public function sentGroupMessage(GroupMessage $message)
+    {
+        broadcast(new GroupMessageSent($message))->toOthers();
+    }
+
+
+}

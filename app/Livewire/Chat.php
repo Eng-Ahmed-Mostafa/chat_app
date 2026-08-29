@@ -3,73 +3,66 @@
 namespace App\Livewire;
 
 use App\Models\User;
-use App\Models\Message;
 use Livewire\Component;
-use App\Events\UserTyping;
-use App\Events\SentMessage;
+use App\Interface\Chat\ChatInterFace;
+use App\Interface\Message\MessageInterFace;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 
 class Chat extends Component
 {
-    public $receiverId;
-    public $receiver;
-    public $messages = [];
-    public $newMessage = '';
+    public int $receiverId;
+    public User $receiver;
+    public  $messages = [];
+    public string $newMessage = '';
     protected $listeners = ['messageReceived'];
 
+    protected MessageInterFace $messageRepository;
+    protected ChatInterFace $chatRepository;
+
+    public function boot(MessageInterFace $messageRepository, ChatInterFace $chatRepository)
+    {
+        $this->messageRepository = $messageRepository;
+        $this->chatRepository = $chatRepository;
+    }
 
     public function mount($receiverId)
     {
         $this->receiverId = $receiverId;
         $this->receiver = User::findOrFail($receiverId);
-        $this->loadMessages();
+        $this->messageReceived();
     }
 
     public function sendMessage()
     {
-        $message = Message::create([
-            'sender_id' => Auth::id(),
-            'receiver_id' => $this->receiver->id,
-            'message' => $this->newMessage,
-        ]);
+        $message = $this->messageRepository->createMessage($this->receiverId, $this->newMessage);
 
-        $this->messages->push($message);
-        
-        broadcast(new SentMessage($message))->toOthers();
+        $this->messages[] = $message;
 
-        $this->newMessage = ''; 
+        $this->messageRepository->sentMessage($message);
+
+        $this->newMessage = '';
     }
 
     public function typing()
     {
-        broadcast(new UserTyping(Auth::id(), $this->receiver->id))->toOthers();
+        $this->chatRepository->userTyping(Auth::id(), $this->receiverId);
     }
 
     public function setOnline()
     {
-        Cache::put('user-is-online-' . Auth::id(), true, now()->addMinutes(5));
+        $this->chatRepository->setOnline();
     }
 
     public function setOffline()
     {
-        Cache::forget('user-is-online-' . Auth::id());
+        $this->chatRepository->setOffline();
     }
 
     public function messageReceived()
     {
-        $this->loadMessages();
+        $this->messages = $this->messageRepository->getMessages($this->receiverId);
     }
 
-
-    protected function loadMessages()
-    {
-        $this->messages = Message::where(function($query) {
-            $query->where('receiver_id', Auth::id())->where('sender_id', $this->receiverId);
-        })->orWhere(function($query) {
-            $query->where('receiver_id', $this->receiverId)->where('sender_id', Auth::id());
-        })->orderBy('created_at')->get();
-    }
 
     public function render()
     {

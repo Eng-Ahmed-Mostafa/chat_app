@@ -1,11 +1,17 @@
-<div class="max-w-3xl mx-auto p-6 bg-white rounded-2xl shadow-md h-[500px] flex flex-col justify-between">
+<div class="max-w-3xl mx-auto mt-2 p-6 bg-white rounded-2xl shadow-md h-[500px] flex flex-col justify-between">
+    <h1 class="text-2xl font-bold text-center text-gray-800">{{ $receiver->name }}</h1>
     <!-- Messages Box -->
     <div id="chat-box" class="messages overflow-y-auto space-y-3 p-4 bg-gray-50 rounded-lg flex-1">
         @foreach ($messages as $msg)
             <div class="flex {{ $msg->sender_id === auth()->id() ? 'justify-end' : 'justify-start' }}">
-                <div class="max-w-xs px-4 py-2 rounded-2xl text-sm 
-                    {{ $msg->sender_id === auth()->id() ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800' }}">
-                    {{ $msg->message }}
+                <div>
+                    <div class="max-w-xs px-4 py-2 rounded-2xl text-sm
+                        {{ $msg->sender_id === auth()->id() ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-800' }}">
+                        {{ $msg->message }}
+                    </div>
+                    <span class="block text-xs text-gray-500">
+                        {{ $msg->created_at->diffForHumans() }}
+                    </span>
                 </div>
             </div>
         @endforeach

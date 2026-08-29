@@ -4,56 +4,57 @@ namespace App\Livewire;
 
 use App\Models\Group;
 use Livewire\Component;
-use App\Events\GroupTyping;
+use App\Interface\Group\GroupInterFace;
+use App\Interface\Message\MessageInterFace;
 use App\Models\GroupMessage;
-use App\Events\GroupMessageSent;
 use Illuminate\Support\Facades\Auth;
 
 class GroupChat extends Component
 {
-    public $group;
+    public Group $group;
     public $messages = [];
-    public $newMessage = '';
+    public string $newMessage = '';
     protected $listeners = ['messageReceived'];
+    protected GroupInterFace $groupRepository;
+    protected MessageInterFace $messageRepository;
 
-
-
+    public function boot(GroupInterFace $groupRepository, MessageInterFace $messageRepository)
+    {
+        $this->groupRepository = $groupRepository;
+        $this->messageRepository = $messageRepository;
+    }
 
     public function mount($groupId)
     {
-        $this->group = Group::findOrFail($groupId);
+        $this->group = $this->groupRepository->getGroupById($groupId);
 
         // Check if the user is part of the group
         if (!$this->group->users->contains(Auth::id())) {
             abort(403);
         }
 
-        $this->messages = GroupMessage::where('group_id', $this->group->id)->with('sender')->get();
+        $this->messages = $this->messageRepository->getGroupMessages($this->group->id);
     }
 
     public function sendMessage()
     {
-        
-        $message = GroupMessage::create([
-            'group_id' => $this->group->id,
-            'sender_id' => Auth::id(),
-            'message' => $this->newMessage,
-        ]);
 
-        $this->messages->push($message);
+        $message = $this->messageRepository->createGroupMessage($this->group->id, $this->newMessage);
 
-        broadcast(new GroupMessageSent($message))->toOthers();
+        $this->messages[] = $message;
+
+        $this->messageRepository->sentGroupMessage($message);
         $this->newMessage = '';
     }
 
     public function typing()
     {
-         broadcast(new GroupTyping($this->group->id, Auth::user()->name))->toOthers();
+        $this->groupRepository->groupTyping($this->group->id);
     }
 
     public function messageReceived()
     {
-        $this->messages = GroupMessage::where('group_id', $this->group->id)->with('sender')->get();
+        $this->messages = $this->messageRepository->getGroupMessages($this->group->id);
     }
 
     public function render()
